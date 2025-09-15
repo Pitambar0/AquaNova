@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AquaNova - Official Dashboard</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"/>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Roboto', sans-serif; background-color: #f0f2f5; overflow-x: hidden; }
+        .logo { font-size: 2.5rem; font-weight: 700; color: #003087; position: fixed; top: 1rem; left: 1rem; z-index: 1000; }
+        .lang-toggle { position: fixed; top: 1rem; right: 320px; z-index: 1001; width: 120px; }
+        .map-widget { height: 200px; width: 300px; position: fixed; top: 1rem; right: 1rem; z-index: 1000; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.2); }
+        .report-form, .modal-content { background: white; padding: 2rem; border-radius: 15px; box-shadow: 0 0 20px rgba(0,0,0,0.15); }
+        .alert-card { background: #cce5ff; border: 1px solid #b8daff; border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
+        .stats-card { background: linear-gradient(135deg, #003087, #001d4a); color: white; border-radius: 10px; padding: 1.5rem; margin-bottom: 1rem; }
+        .hidden { display: none; }
+        .navbar { margin-top: 4rem; background: rgba(255,255,255,0.95); z-index: 999; }
+        .extra-section { margin-top: 2rem; padding: 1.5rem; background: #ffffff; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .help-accordion .accordion-button { background: #003087; color: white; }
+        .keyword-cloud { text-align: center; margin: 1rem; }
+        .keyword-cloud .badge { margin: 0.3rem; font-size: 1rem; }
+        .notification-prefs li { display: flex; justify-content: space-between; padding: 0.5rem; border-bottom: 1px solid #eee; }
+        .map-container { height: 400px; border-radius: 10px; border: 1px solid #ddd; }
+        .report-list img, .report-list video { max-width: 60px; margin-right: 1rem; }
+        .chart-title { font-size: 0.9rem; text-align: center; margin-bottom: 0.5rem; color: #003087; }
+        .toggle-btn { margin: 0.25rem; }
+        .action-btn { margin-right: 0.5rem; }
+        @media (max-width: 768px) {
+            .map-widget { width: 150px; height: 100px; }
+            .lang-toggle { right: 160px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Fixed Elements -->
+    <div class="logo"><i class="fas fa-shield-alt me-2"></i>AquaNova</div>
+    <select class="form-select lang-toggle" id="langToggle" onchange="toggleLanguage()">
+        <option value="en">English</option>
+        <option value="hi">हिंदी</option>
+    </select>
+    <div id="miniMap" class="map-widget"></div>
+
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-light sticky-top">
+        <div class="container">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link active" href="#" onclick="showSubPage('dashboard')" data-i18n="dashboard">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showSubPage('alerts')" data-i18n="alerts">Alert Management</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showSubPage('reports')" data-i18n="reports">Report Oversight</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showSubPage('map')" data-i18n="map">Situation Map</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showSubPage('response')" data-i18n="response">Response Coordination</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showSubPage('profile')" data-i18n="profile">Profile</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Official Dashboard -->
+    <div id="officialDash" class="dashboard">
+        <section id="officialDashboard" class="container">
+            <h2 data-i18n="officialDashboard">Official Dashboard</h2>
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="extra-section">
+                        <h5 data-i18n="overview">Overview</h5>
+                        <div class="stats-card">
+                            <p><strong>Total Alerts:</strong> <span id="totalAlerts">0</span></p>
+                            <p><strong>Active Reports:</strong> <span id="activeReports">0</span></p>
+                            <p><strong>Responses Deployed:</strong> <span id="responsesDeployed">0</span></p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="extra-section">
+                        <h5 data-i18n="alertStatus">Alert Status</h5>
+                        <canvas id="alertStatusChart" height="200"></canvas>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="extra-section">
+                        <h5 data-i18n="reportSummary">Report Summary</h5>
+                        <canvas id="reportSummaryChart" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section id="officialAlerts" class="container hidden">
+            <h2 data-i18n="alertManagement">Alert Management</h2>
+            <div class="extra-section">
+                <button class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#alertModal" data-i18n="issueAlert">Issue New Alert</button>
+                <div id="alertList"></div>
+            </div>
+        </section>
+        <section id="officialReports" class="container hidden">
+            <h2 data-i18n="reportOversight">Report Oversight</h2>
+            <div class="extra-section">
+                <div id="reportList"></div>
+            </div>
+        </section>
+        <section id="officialMap" class="container hidden">
+            <h2 data-i18n="situationMap">Situation Map</h2>
+            <div id="officialMainMap" class="map-container"></div>
+            <div class="mt-3">
+                <button class="btn btn-secondary toggle-btn" onclick="toggleLayer('alerts')" data-i18n="toggleAlerts">Alerts</button>
+                <button class="btn btn-secondary toggle-btn" onclick="toggleLayer('reports')" data-i18n="toggleReports">Reports</button>
+                <button class="btn btn-secondary toggle-btn" onclick="toggleLayer('responses')" data-i18n="toggleResponses">Responses</button>
+            </div>
+        </section>
+        <section id="officialResponse" class="container hidden">
+            <h2 data-i18n="responseCoordination">Response Coordination</h2>
+            <div class="extra-section">
+                <h5 data-i18n="deployResponse">Deploy Response</h5>
+                <select class="form-select mb-3" id="responseType">
+                    <option value="" data-i18n="selectResponse">Select Response Type</option>
+                    <option value="evacuation" data-i18n="evacuation">Evacuation</option>
+                    <option value="rescue" data-i18n="rescue">Rescue Operation</option>
+                    <option value="relief" data-i18n="relief">Relief Distribution</option>
+                </select>
+                <button class="btn btn-success mb-3" onclick="deployResponse()" data-i18n="deploy">Deploy</button>
+                <div id="responseLog"></div>
+            </div>
+        </section>
+        <section id="officialProfile" class="container hidden">
+            <h2 data-i18n="profile">Profile & Settings</h2>
+            <div class="report-form">
+                <form id="profileForm">
+                    <div class="mb-3">
+                        <label data-i18n="name">Name</label>
+                        <input type="text" class="form-control" id="profName" value="Official User" required>
+                    </div>
+                    <div class="mb-3">
+                        <label data-i18n="email">Email</label>
+                        <input type="email" class="form-control" id="profEmail" value="official@incos.com" required>
+                    </div>
+                    <div class="mb-3">
+                        <label data-i18n="phone">Phone</label>
+                        <input type="tel" class="form-control" id="profPhone" value="9876543210" required>
+                    </div>
+                    <div class="mb-3">
+                        <label data-i18n="role">Role</label>
+                        <input type="text" class="form-control" id="profRole" value="Official" readonly>
+                    </div>
+                    <button type="button" class="btn btn-primary me-2" onclick="saveProfile()" data-i18n="save">Save</button>
+                    <button type="button" class="btn btn-secondary" onclick="logout()" data-i18n="logout">Logout</button>
+                </form>
+            </div>
+        </section>
+    </div>
+
+    <!-- Alert Modal -->
+    <div class="modal fade" id="alertModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" data-i18n="issueAlert">Issue New Alert</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="alertForm">
+                        <div class="mb-3">
+                            <label data-i18n="alertMessage">Alert Message</label>
+                            <textarea class="form-control" id="alertMessage" rows="3" required></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label data-i18n="region">Region</label>
+                            <input type="text" class="form-control" id="alertRegion" required>
+                        </div>
+                        <div class="mb-3">
+                            <label data-i18n="severity">Severity</label>
+                            <select class="form-select" id="alertSeverity" required>
+                                <option value="Low" data-i18n="low">Low</option>
+                                <option value="Medium" data-i18n="medium">Medium</option>
+                                <option value="High" data-i18n="high">High</option>
+                            </select>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="cancel">Cancel</button>
+                    <button type="button" class="btn btn-primary" onclick="submitAlert()" data-i18n="issue">Issue Alert</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+    <script>
+        // i18n Dictionary
+        const translations = {
+            en: {
+                dashboard: 'Dashboard',
+                alerts: 'Alert Management',
+                reports: 'Report Oversight',
+                map: 'Situation Map',
+                response: 'Response Coordination',
+                profile: 'Profile',
+                officialDashboard: 'Official Dashboard',
+                overview: 'Overview',
+                alertStatus: 'Alert Status',
+                reportSummary: 'Report Summary',
+                alertManagement: 'Alert Management',
+                issueAlert: 'Issue New Alert',
+                reportOversight: 'Report Oversight',
+                situationMap: 'Situation Map',
+                toggleAlerts: 'Alerts',
+                toggleReports: 'Reports',
+                toggleResponses: 'Responses',
+                responseCoordination: 'Response Coordination',
+                deployResponse: 'Deploy Response',
+                selectResponse: 'Select Response Type',
+                evacuation: 'Evacuation',
+                rescue: 'Rescue Operation',
+                relief: 'Relief Distribution',
+                deploy: 'Deploy',
+                name: 'Name',
+                email: 'Email',
+                phone: 'Phone',
+                role: 'Role',
+                save: 'Save',
+                logout: 'Logout',
+                alertMessage: 'Alert Message',
+                region: 'Region',
+                severity: 'Severity',
+                low: 'Low',
+                medium: 'Medium',
+                high: 'High',
+                cancel: 'Cancel',
+                issue: 'Issue Alert'
+            },
+            hi: {
+                dashboard: 'डैशबोर्ड',
+                alerts: 'अलर्ट प्रबंधन',
+                reports: 'रिपोर्ट निरीक्षण',
+                map: 'स्थिति नक्शा',
+                response: 'प्रतिक्रिया समन्वय',
+                profile: 'प्रोफ़ाइल',
+                officialDashboard: 'अधिकारी डैशबोर्ड',
+                overview: 'अवलोकन',
+                alertStatus: 'अलर्ट स्थिति',
+                reportSummary: 'रिपोर्ट सारांश',
+                alertManagement: 'अलर्ट प्रबंधन',
+                issueAlert: 'नया अलर्ट जारी करें',
+                reportOversight: 'रिपोर्ट निरीक्षण',
+                situationMap: 'स्थिति नक्शा',
+                toggleAlerts: 'अलर्ट',
+                toggleReports: 'रिपोर्ट्स',
+                toggleResponses: 'प्रतिक्रियाएँ',
+                responseCoordination: 'प्रतिक्रिया समन्वय',
+                deployResponse: 'प्रतिक्रिया तैनात करें',
+                selectResponse: 'प्रतिक्रिया प्रकार चुनें',
+                evacuation: 'निर्यातन',
+                rescue: 'बचाव अभियान',
+                relief: 'राहत वितरण',
+                deploy: 'तैनात करें',
+                name: 'नाम',
+                email: 'ईमेल',
+                phone: 'फोन',
+                role: 'भूमिका',
+                save: 'सहेजें',
+                logout: 'लॉगआउट',
+                alertMessage: 'अलर्ट संदेश',
+                region: 'क्षेत्र',
+                severity: 'गंभीरता',
+                low: 'निम्न',
+                medium: 'मध्यम',
+                high: 'उच्च',
+                cancel: 'रद्द करें',
+                issue: 'अलर्ट जारी करें'
+            }
+        };
+        let currentLang = 'en';
+        let currentUser = {
+            name: 'Official User',
+            email: 'official@incos.com',
+            phone: '9876543210',
+            role: 'official'
+        };
+        let alerts = JSON.parse(localStorage.getItem('alerts')) || [
+            { id: 1, message: 'Tsunami warning for coastal Odisha', region: 'Odisha', severity: 'High', date: '2025-09-15 22:00', status: 'Active' },
+            { id: 2, message: 'High waves alert for Gopalpur', region: 'Gopalpur', severity: 'Medium', date: '2025-09-15 21:30', status: 'Active' }
+        ];
+        let reports = JSON.parse(localStorage.getItem('reports')) || [
+            { id: 1, user: 'ppdpitambar@gmail.com', type: 'Tsunami', desc: 'Large waves near Gopalpur', status: 'Pending', severity: 'High', witnesses: 5, lat: 19.2160, lng: 85.7311, verified: false, date: '2025-09-15 21:00' },
+            { id: 2, user: 'user2@example.com', type: 'High Waves', desc: 'Strong currents observed', status: 'Pending', severity: 'Medium', witnesses: 3, lat: 19.2200, lng: 85.7350, verified: false, date: '2025-09-15 20:45' }
+        ];
+        let responses = JSON.parse(localStorage.getItem('responses')) || [];
+        let maps = {};
+        let charts = {};
+        let layers = { alerts: true, reports: true, responses: true };
+
+        // Initialization
+        document.addEventListener('DOMContentLoaded', () => {
+            initMiniMap();
+            loadContent();
+            initCharts();
+            initMaps();
+        });
+
+        // Page Navigation
+        function showSubPage(sub) {
+            document.querySelectorAll('#officialDash section').forEach(s => s.classList.add('hidden'));
+            document.getElementById('official' + sub.charAt(0).toUpperCase() + sub.slice(1)).classList.remove('hidden');
+            if (sub === 'map') updateOfficialMainMap();
+        }
+
+        // Language Toggle
+        function toggleLanguage() {
+            currentLang = document.getElementById('langToggle').value;
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (translations[currentLang][key]) {
+                    if (el.tagName === 'INPUT' && el.hasAttribute('placeholder')) {
+                        el.placeholder = translations[currentLang][key];
+                    } else {
+                        el.textContent = translations[currentLang][key];
+                    }
+                }
+            });
+            loadContent();
+        }
+
+        // Content Loading
+        function loadContent() {
+            // Dashboard Stats
+            document.getElementById('totalAlerts').textContent = alerts.length;
+            document.getElementById('activeReports').textContent = reports.filter(r => r.status === 'Pending').length;
+            document.getElementById('responsesDeployed').textContent = responses.length;
+
+            // Alert Status Chart
+            if (!charts.alertStatusChart && document.getElementById('alertStatusChart')) {
+                const ctx = document.getElementById('alertStatusChart').getContext('2d');
+                charts.alertStatusChart = new Chart(ctx, {
+                    type: 'pie',
+                    data: {
+                        labels: ['Active', 'Resolved'],
+                        datasets: [{ data: [alerts.length, 0], backgroundColor: ['#007bff', '#28a745'] }]
+                    },
+                    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+                });
+            }
+
+            // Report Summary Chart
+            if (!charts.reportSummaryChart && document.getElementById('reportSummaryChart')) {
+                const ctx = document.getElementById('reportSummaryChart').getContext('2d');
+                charts.reportSummaryChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Tsunami', 'High Waves'],
+                        datasets: [{ label: 'Reports', data: [reports.filter(r => r.type === 'Tsunami').length, reports.filter(r => r.type === 'High Waves').length], backgroundColor: '#003087' }]
+                    },
+                    options: { responsive: true, scales: { y: { beginAtZero: true } } }
+                });
+            }
+
+            // Alerts List
+            const alertList = document.getElementById('alertList');
+            alertList.innerHTML = alerts.map(a => `
+                <div class="alert-card">
+                    <strong>${a.message}</strong>
+                    <small class="float-end">${a.date} (${a.region})</small>
+                    <p class="mb-0 mt-1">Severity: ${a.severity} | Status: ${a.status}</p>
+                    <button class="btn btn-danger btn-sm action-btn" onclick="resolveAlert(${a.id})" data-i18n="resolve">Resolve</button>
+                </div>
+            `).join('');
+
+            // Reports List
+            const reportList = document.getElementById('reportList');
+            reportList.innerHTML = reports.map(r => `
+                <div class="alert-card">
+                    <strong>${r.type} - ${r.desc}</strong>
+                    <small class="float-end">${r.date} (Lat: ${r.lat}, Lng: ${r.lng})</small>
+                    <p class="mb-0 mt-1">Severity: ${r.severity} | Witnesses: ${r.witnesses}</p>
+                    <button class="btn btn-success btn-sm action-btn" onclick="verifyReport(${r.id})" data-i18n="verify">Verify</button>
+                    <button class="btn btn-danger btn-sm action-btn" onclick="rejectReport(${r.id})" data-i18n="reject">Reject</button>
+                </div>
+            `).join('');
+
+            // Response Log
+            const responseLog = document.getElementById('responseLog');
+            responseLog.innerHTML = responses.map(r => `
+                <div class="alert-card">
+                    <strong>${r.type} - ${r.region}</strong>
+                    <small class="float-end">${r.date}</small>
+                    <p class="mb-0 mt-1">Status: ${r.status}</p>
+                </div>
+            `).join('');
+        }
+
+        // Map Initialization
+        function initMiniMap() {
+            if (!maps.miniMap && document.getElementById('miniMap')) {
+                maps.miniMap = L.map('miniMap').setView([19.2160, 85.7311], 10);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(maps.miniMap);
+            }
+        }
+
+        function initMaps() {
+            if (!maps.officialMain && document.getElementById('officialMainMap')) {
+                maps.officialMain = L.map('officialMainMap').setView([19.2160, 85.7311], 10);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(maps.officialMain);
+                updateOfficialMainMap();
+            }
+        }
+
+        function updateOfficialMainMap() {
+            if (maps.officialMain) {
+                maps.officialMain.eachLayer(layer => {
+                    if (!layer._url) maps.officialMain.removeLayer(layer);
+                });
+                if (layers.alerts) {
+                    alerts.forEach(a => L.marker([19.2160, 85.7311]).addTo(maps.officialMain).bindPopup(`${a.message} (${a.severity})`));
+                }
+                if (layers.reports) {
+                    reports.forEach(r => L.marker([r.lat, r.lng]).addTo(maps.officialMain).bindPopup(`${r.type} - ${r.desc} (${r.status})`));
+                }
+                if (layers.responses) {
+                    responses.forEach(r => L.marker([19.2160, 85.7311]).addTo(maps.officialMain).bindPopup(`${r.type} Deployed`));
+                }
+            }
+        }
+
+        function toggleLayer(type) {
+            layers[type] = !layers[type];
+            updateOfficialMainMap();
+        }
+
+        // Alert Management
+        function submitAlert() {
+            const message = document.getElementById('alertMessage').value;
+            const region = document.getElementById('alertRegion').value;
+            const severity = document.getElementById('alertSeverity').value;
+            if (message && region && severity) {
+                const newAlert = {
+                    id: Date.now(),
+                    message: message,
+                    region: region,
+                    severity: severity,
+                    date: new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }),
+                    status: 'Active'
+                };
+                alerts.push(newAlert);
+                localStorage.setItem('alerts', JSON.stringify(alerts));
+                loadContent();
+                $('#alertModal').modal('hide');
+                alert(translations[currentLang].issue || 'Alert issued!');
+            }
+        }
+
+        function resolveAlert(id) {
+            const alertIndex = alerts.findIndex(a => a.id === id);
+            if (alertIndex !== -1) {
+                alerts[alertIndex].status = 'Resolved';
+                localStorage.setItem('alerts', JSON.stringify(alerts));
+                loadContent();
+                alert(translations[currentLang].resolved || 'Alert resolved!');
+            }
+        }
+
+        // Report Management
+        function verifyReport(id) {
+            const reportIndex = reports.findIndex(r => r.id === id);
+            if (reportIndex !== -1) {
+                reports[reportIndex].status = 'Verified';
+                reports[reportIndex].verified = true;
+                localStorage.setItem('reports', JSON.stringify(reports));
+                loadContent();
+                alert(translations[currentLang].verified || 'Report verified!');
+            }
+        }
+
+        function rejectReport(id) {
+            const reportIndex = reports.findIndex(r => r.id === id);
+            if (reportIndex !== -1) {
+                reports[reportIndex].status = 'Rejected';
+                reports[reportIndex].verified = false;
+                localStorage.setItem('reports', JSON.stringify(reports));
+                loadContent();
+                alert(translations[currentLang].rejected || 'Report rejected!');
+            }
+        }
+
+        // Response Coordination
+        function deployResponse() {
+            const type = document.getElementById('responseType').value;
+            if (type) {
+                const newResponse = {
+                    id: Date.now(),
+                    type: type,
+                    region: 'Gopalpur', // Default for now, could be dynamic
+                    date: new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }),
+                    status: 'In Progress'
+                };
+                responses.push(newResponse);
+                localStorage.setItem('responses', JSON.stringify(responses));
+                loadContent();
+                document.getElementById('responseType').value = '';
+                alert(translations[currentLang].deployed || 'Response deployed!');
+            }
+        }
+
+        // Profile Management
+        function saveProfile() {
+            currentUser.name = document.getElementById('profName').value;
+            currentUser.email = document.getElementById('profEmail').value;
+            currentUser.phone = document.getElementById('profPhone').value;
+            alert(translations[currentLang].save || 'Profile saved!');
+        }
+
+        function logout() {
+            currentUser = { name: 'Official User', email: 'official@incos.com', phone: '9876543210', role: 'official' };
+            window.location.reload(); // Simple logout simulation
+        }
+    </script>
+</body>
+</html>

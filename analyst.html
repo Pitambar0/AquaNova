@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AquaNova - Analyst Dashboard</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"/>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Roboto', sans-serif; background-color: #f8f9fa; overflow-x: hidden; }
+        .logo { font-size: 2.5rem; font-weight: 700; color: #007bff; position: fixed; top: 1rem; left: 1rem; z-index: 1000; }
+        .lang-toggle { position: fixed; top: 1rem; right: 320px; z-index: 1001; width: 120px; }
+        .map-widget { height: 200px; width: 300px; position: fixed; top: 1rem; right: 1rem; z-index: 1000; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.2); }
+        .report-form, .modal-content { background: white; padding: 2rem; border-radius: 15px; box-shadow: 0 0 20px rgba(0,0,0,0.15); }
+        .alert-card { background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
+        .stats-card { background: linear-gradient(135deg, #007bff, #0056b3); color: white; border-radius: 10px; padding: 1.5rem; margin-bottom: 1rem; }
+        .hidden { display: none; }
+        .navbar { margin-top: 4rem; background: rgba(255,255,255,0.95); z-index: 999; }
+        .extra-section { margin-top: 2rem; padding: 1.5rem; background: #ffffff; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .help-accordion .accordion-button { background: #007bff; color: white; }
+        .keyword-cloud { text-align: center; margin: 1rem; }
+        .keyword-cloud .badge { margin: 0.3rem; font-size: 1rem; }
+        .notification-prefs li { display: flex; justify-content: space-between; padding: 0.5rem; border-bottom: 1px solid #eee; }
+        .map-container { height: 400px; border-radius: 10px; border: 1px solid #ddd; }
+        .report-list img, .report-list video { max-width: 60px; margin-right: 1rem; }
+        .chart-title { font-size: 0.9rem; text-align: center; margin-bottom: 0.5rem; color: #007bff; }
+        .toggle-btn { margin: 0.25rem; }
+        .export-btn { background: #28a745; color: white; border: none; padding: 0.5rem 1rem; border-radius: 5px; cursor: pointer; }
+        @media (max-width: 768px) {
+            .map-widget { width: 150px; height: 100px; }
+            .lang-toggle { right: 160px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Fixed Elements -->
+    <div class="logo"><i class="fas fa-wave-square me-2"></i>AquaNova</div>
+    <select class="form-select lang-toggle" id="langToggle" onchange="toggleLanguage()">
+        <option value="en">English</option>
+        <option value="hi">हिंदी</option>
+    </select>
+    <div id="miniMap" class="map-widget"></div>
+
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-light sticky-top">
+        <div class="container">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link active" href="#" onclick="showSubPage('dashboard')" data-i18n="dashboard">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showSubPage('map')" data-i18n="map">Map & Hotspots</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showSubPage('compare')" data-i18n="comparative">Comparative Insights</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showSubPage('filters')" data-i18n="filters">Filters</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showSubPage('export')" data-i18n="export">Export</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showSubPage('profile')" data-i18n="profile">Profile</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Analyst Dashboard -->
+    <div id="analystDash" class="dashboard">
+        <section id="analystDashboard" class="container">
+            <h2 data-i18n="analyticsDashboard">Analytics Dashboard</h2>
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="extra-section">
+                        <h5 data-i18n="trends">Social Media Trends</h5>
+                        <canvas id="trendChart" height="300"></canvas>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="extra-section">
+                        <h5 data-i18n="sentiment">Sentiment Analysis</h5>
+                        <canvas id="sentimentChart" height="300"></canvas>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="extra-section">
+                        <h5 data-i18n="keywords">Keyword Cloud</h5>
+                        <div id="keywordCloud" class="keyword-cloud">
+                            <span class="badge bg-primary">Tsunami: 45</span>
+                            <span class="badge bg-secondary">Flood: 32</span>
+                            <span class="badge bg-info">Waves: 20</span>
+                            <span class="badge bg-warning">Surge: 15</span>
+                            <span class="badge bg-danger">Current: 12</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section id="analystMap" class="container hidden">
+            <h2 data-i18n="mapHotspots">Map & Hotspots</h2>
+            <div id="analystMainMap" class="map-container"></div>
+            <div class="mt-3">
+                <button class="btn btn-secondary toggle-btn" onclick="toggleLayer('citizen')" data-i18n="toggleCitizen">Citizen Reports</button>
+                <button class="btn btn-secondary toggle-btn" onclick="toggleLayer('social')" data-i18n="toggleSocial">Social Media</button>
+                <button class="btn btn-secondary toggle-btn" onclick="toggleLayer('iot')" data-i18n="toggleIoT">IoT Feeds</button>
+            </div>
+        </section>
+        <section id="analystCompare" class="container hidden">
+            <h2 data-i18n="comparativeInsights">Comparative Insights</h2>
+            <div class="row">
+                <div class="col-md-6">
+                    <h6 data-i18n="citizenReports">Citizen Reports</h6>
+                    <canvas id="citizenCompareChart" height="200"></canvas>
+                </div>
+                <div class="col-md-6">
+                    <h6 data-i18n="socialMedia">Social Media Mentions</h6>
+                    <canvas id="socialCompareChart" height="200"></canvas>
+                </div>
+            </div>
+            <div class="mt-4">
+                <h6 data-i18n="timeline">Timeline Comparison</h6>
+                <canvas id="timelineChart" height="150"></canvas>
+            </div>
+        </section>
+        <section id="analystFilters" class="container hidden">
+            <h2 data-i18n="filtersPanel">Filters Panel</h2>
+            <div class="row">
+                <div class="col-md-3">
+                    <label data-i18n="dateRange">Date Range</label>
+                    <select class="form-select" id="dateFilter">
+                        <option value="all" data-i18n="allDates">All Dates</option>
+                        <option value="today" data-i18n="today">Today</option>
+                        <option value="week" data-i18n="lastWeek">Last Week</option>
+                        <option value="month" data-i18n="lastMonth">Last Month</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label data-i18n="hazardType">Hazard Type</label>
+                    <select class="form-select" id="hazardFilter">
+                        <option value="all" data-i18n="allHazards">All Hazards</option>
+                        <option value="Tsunami" data-i18n="tsunami">Tsunami</option>
+                        <option value="High Waves" data-i18n="highWaves">High Waves</option>
+                        <option value="Flooding" data-i18n="flooding">Flooding</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label data-i18n="location">Location</label>
+                    <input type="text" class="form-control" id="locationFilter" placeholder="e.g., Odisha" data-i18n-placeholder="locationExample">
+                </div>
+                <div class="col-md-3">
+                    <label data-i18n="platform">Platform</label>
+                    <select class="form-select" id="platformFilter">
+                        <option value="all" data-i18n="allPlatforms">All Platforms</option>
+                        <option value="twitter" data-i18n="twitter">Twitter</option>
+                        <option value="facebook" data-i18n="facebook">Facebook</option>
+                        <option value="youtube" data-i18n="youtube">YouTube</option>
+                    </select>
+                </div>
+            </div>
+            <div class="mt-3">
+                <button class="btn btn-primary me-2" onclick="applyFilters()" data-i18n="applyFilters">Apply Filters</button>
+                <button class="btn btn-outline-secondary" onclick="clearFilters()" data-i18n="clearFilters">Clear</button>
+            </div>
+        </section>
+        <section id="analystExport" class="container hidden">
+            <h2 data-i18n="reportExport">Report Export</h2>
+            <div class="extra-section">
+                <p data-i18n="exportDescription">Generate and download insights summary in PDF or CSV format. Share reports with officials via email.</p>
+                <div class="mb-3">
+                    <label data-i18n="exportFormat">Export Format</label>
+                    <select class="form-select" id="exportFormat">
+                        <option value="csv" data-i18n="csv">CSV</option>
+                        <option value="pdf" data-i18n="pdf">PDF</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label data-i18n="shareWith">Share with Officials</label>
+                    <input type="email" class="form-control" id="shareEmail" placeholder="official@example.com" data-i18n-placeholder="officialEmail">
+                </div>
+                <button class="btn btn-success w-100" onclick="generateExport()" data-i18n="generateExport">Generate & Export</button>
+            </div>
+        </section>
+        <section id="analystProfile" class="container hidden">
+            <h2 data-i18n="profile">Profile & Settings</h2>
+            <div class="report-form">
+                <form id="profileForm">
+                    <div class="mb-3">
+                        <label data-i18n="name">Name</label>
+                        <input type="text" class="form-control" id="profName" value="Analyst User" required>
+                    </div>
+                    <div class="mb-3">
+                        <label data-i18n="email">Email</label>
+                        <input type="email" class="form-control" id="profEmail" value="analyst@incos.com" required>
+                    </div>
+                    <div class="mb-3">
+                        <label data-i18n="phone">Phone</label>
+                        <input type="tel" class="form-control" id="profPhone" value="9876543210" required>
+                    </div>
+                    <div class="mb-3">
+                        <label data-i18n="role">Role</label>
+                        <input type="text" class="form-control" id="profRole" value="Analyst" readonly>
+                    </div>
+                    <button type="button" class="btn btn-primary me-2" onclick="saveProfile()" data-i18n="save">Save</button>
+                    <button type="button" class="btn btn-secondary" onclick="logout()" data-i18n="logout">Logout</button>
+                </form>
+            </div>
+        </section>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+    <script>
+        // i18n Dictionary
+        const translations = {
+            en: {
+                dashboard: 'Dashboard',
+                map: 'Map & Hotspots',
+                comparative: 'Comparative Insights',
+                filters: 'Filters',
+                export: 'Export',
+                profile: 'Profile',
+                analyticsDashboard: 'Analytics Dashboard',
+                trends: 'Social Media Trends',
+                sentiment: 'Sentiment Analysis',
+                keywords: 'Keyword Cloud',
+                mapHotspots: 'Map & Hotspots',
+                toggleCitizen: 'Citizen Reports',
+                toggleSocial: 'Social Media',
+                toggleIoT: 'IoT Feeds',
+                comparativeInsights: 'Comparative Insights',
+                citizenReports: 'Citizen Reports',
+                socialMedia: 'Social Media Mentions',
+                timeline: 'Timeline Comparison',
+                filtersPanel: 'Filters Panel',
+                dateRange: 'Date Range',
+                allDates: 'All Dates',
+                today: 'Today',
+                lastWeek: 'Last Week',
+                lastMonth: 'Last Month',
+                hazardType: 'Hazard Type',
+                allHazards: 'All Hazards',
+                tsunami: 'Tsunami',
+                highWaves: 'High Waves',
+                flooding: 'Flooding',
+                location: 'Location',
+                locationExample: 'e.g., Odisha',
+                platform: 'Platform',
+                allPlatforms: 'All Platforms',
+                twitter: 'Twitter',
+                facebook: 'Facebook',
+                youtube: 'YouTube',
+                applyFilters: 'Apply Filters',
+                clearFilters: 'Clear',
+                reportExport: 'Report Export',
+                exportDescription: 'Generate and download insights summary in PDF or CSV format. Share reports with officials via email.',
+                exportFormat: 'Export Format',
+                csv: 'CSV',
+                pdf: 'PDF',
+                shareWith: 'Share with Officials',
+                officialEmail: 'official@example.com',
+                generateExport: 'Generate & Export',
+                name: 'Name',
+                email: 'Email',
+                phone: 'Phone',
+                role: 'Role',
+                save: 'Save',
+                logout: 'Logout'
+            },
+            hi: {
+                dashboard: 'डैशबोर्ड',
+                map: 'नक्शा और हॉटस्पॉट्स',
+                comparative: 'तुलनात्मक अंतर्दृष्टि',
+                filters: 'फिल्टर',
+                export: 'निर्यात',
+                profile: 'प्रोफ़ाइल',
+                analyticsDashboard: 'विश्लेषण डैशबोर्ड',
+                trends: 'सोशल मीडिया ट्रेंड्स',
+                sentiment: 'भावनात्मक विश्लेषण',
+                keywords: 'कीवर्ड क्लाउड',
+                mapHotspots: 'नक्शा और हॉटस्पॉट्स',
+                toggleCitizen: 'नागरिक रिपोर्ट्स',
+                toggleSocial: 'सोशल मीडिया',
+                toggleIoT: 'IoT फीड्स',
+                comparativeInsights: 'तुलनात्मक अंतर्दृष्टि',
+                citizenReports: 'नागरिक रिपोर्ट्स',
+                socialMedia: 'सोशल मीडिया उल्लेख',
+                timeline: 'समयरेखा तुलना',
+                filtersPanel: 'फिल्टर पैनल',
+                dateRange: 'तारीख की सीमा',
+                allDates: 'सभी तारीखें',
+                today: 'आज',
+                lastWeek: 'पिछला सप्ताह',
+                lastMonth: 'पिछला महीना',
+                hazardType: 'खतरे का प्रकार',
+                allHazards: 'सभी खतरे',
+                tsunami: 'सुनामी',
+                highWaves: 'उच्च तरंगें',
+                flooding: 'बाढ़',
+                location: 'स्थान',
+                locationExample: 'उदा., ओडिशा',
+                platform: 'प्लेटफॉर्म',
+                allPlatforms: 'सभी प्लेटफॉर्म',
+                twitter: 'ट्विटर',
+                facebook: 'फेसबुक',
+                youtube: 'यूट्यूब',
+                applyFilters: 'फिल्टर लागू करें',
+                clearFilters: 'हटाएं',
+                reportExport: 'रिपोर्ट निर्यात',
+                exportDescription: 'PDF या CSV प्रारूप में अंतर्दृष्टि सारांश उत्पन्न करें और डाउनलोड करें। अधिकारियों के साथ ईमेल के माध्यम से रिपोर्ट साझा करें।',
+                exportFormat: 'निर्यात प्रारूप',
+                csv: 'CSV',
+                pdf: 'PDF',
+                shareWith: 'अधिकारियों के साथ साझा करें',
+                officialEmail: 'official@example.com',
+                generateExport: 'उत्पन्न करें और निर्यात करें',
+                name: 'नाम',
+                email: 'ईमेल',
+                phone: 'फोन',
+                role: 'भूमिका',
+                save: 'सहेजें',
+                logout: 'लॉगआउट'
+            }
+        };
+        let currentLang = 'en';
+        let currentUser = {
+            name: 'Analyst User',
+            email: 'analyst@incos.com',
+            phone: '9876543210',
+            role: 'analyst'
+        };
+        let maps = {};
+        let charts = {};
+        let layers = { citizen: true, social: true, iot: true };
+
+        // Initialization
+        document.addEventListener('DOMContentLoaded', () => {
+            initMiniMap();
+            loadContent();
+            initCharts();
+            initMaps();
+        });
+
+        // Page Navigation
+        function showSubPage(sub) {
+            document.querySelectorAll('#analystDash section').forEach(s => s.classList.add('hidden'));
+            document.getElementById('analyst' + sub.charAt(0).toUpperCase() + sub.slice(1)).classList.remove('hidden');
+            if (sub === 'map') updateAnalystMainMap();
+        }
+
+        // Language Toggle
+        function toggleLanguage() {
+            currentLang = document.getElementById('langToggle').value;
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (translations[currentLang][key]) {
+                    if (el.tagName === 'INPUT' && el.hasAttribute('placeholder')) {
+                        el.placeholder = translations[currentLang][key];
+                    } else {
+                        el.textContent = translations[currentLang][key];
+                    }
+                }
+            });
+            loadContent();
+        }
+
+        // Content Loading
+        function loadContent() {
+            // Trends Chart
+            if (!charts.trendChart && document.getElementById('trendChart')) {
+                const ctx = document.getElementById('trendChart').getContext('2d');
+                charts.trendChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: ['Sep 1', 'Sep 5', 'Sep 10', 'Sep 15'],
+                        datasets: [{ label: 'Mentions', data: [10, 25, 40, 60], borderColor: '#007bff', fill: false }]
+                    },
+                    options: { responsive: true, scales: { y: { beginAtZero: true } } }
+                });
+            }
+
+            // Sentiment Chart
+            if (!charts.sentimentChart && document.getElementById('sentimentChart')) {
+                const ctx = document.getElementById('sentimentChart').getContext('2d');
+                charts.sentimentChart = new Chart(ctx, {
+                    type: 'pie',
+                    data: {
+                        labels: ['Positive', 'Negative', 'Neutral'],
+                        datasets: [{ data: [50, 20, 30], backgroundColor: ['#28a745', '#dc3545', '#ffc107'] }]
+                    },
+                    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+                });
+            }
+
+            // Keyword Cloud (static for now)
+            // Dynamic update would require API integration
+        }
+
+        // Map Initialization
+        function initMiniMap() {
+            if (!maps.miniMap && document.getElementById('miniMap')) {
+                maps.miniMap = L.map('miniMap').setView([19.2160, 85.7311], 10);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(maps.miniMap);
+            }
+        }
+
+        function initMaps() {
+            if (!maps.analystMain && document.getElementById('analystMainMap')) {
+                maps.analystMain = L.map('analystMainMap').setView([19.2160, 85.7311], 10);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(maps.analystMain);
+                updateAnalystMainMap();
+            }
+        }
+
+        function updateAnalystMainMap() {
+            if (maps.analystMain) {
+                maps.analystMain.eachLayer(layer => {
+                    if (!layer._url) maps.analystMain.removeLayer(layer);
+                });
+                if (layers.citizen) {
+                    L.marker([19.2160, 85.7311]).addTo(maps.analystMain).bindPopup('Citizen Report: Tsunami');
+                }
+                if (layers.social) {
+                    L.marker([19.2200, 85.7350]).addTo(maps.analystMain).bindPopup('Social Mention: High Waves');
+                }
+                if (layers.iot) {
+                    L.marker([19.2100, 85.7250]).addTo(maps.analystMain).bindPopup('IoT Alert: Flooding');
+                }
+            }
+        }
+
+        function toggleLayer(type) {
+            layers[type] = !layers[type];
+            updateAnalystMainMap();
+        }
+
+        // Charts Initialization
+        function initCharts() {
+            if (!charts.citizenCompareChart && document.getElementById('citizenCompareChart')) {
+                const ctx = document.getElementById('citizenCompareChart').getContext('2d');
+                charts.citizenCompareChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: { labels: ['Tsunami', 'Waves'], datasets: [{ label: 'Reports', data: [15, 10], backgroundColor: '#007bff' }] },
+                    options: { responsive: true, scales: { y: { beginAtZero: true } } }
+                });
+            }
+            if (!charts.socialCompareChart && document.getElementById('socialCompareChart')) {
+                const ctx = document.getElementById('socialCompareChart').getContext('2d');
+                charts.socialCompareChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: { labels: ['Tsunami', 'Waves'], datasets: [{ label: 'Mentions', data: [40, 20], backgroundColor: '#28a745' }] },
+                    options: { responsive: true, scales: { y: { beginAtZero: true } } }
+                });
+            }
+            if (!charts.timelineChart && document.getElementById('timelineChart')) {
+                const ctx = document.getElementById('timelineChart').getContext('2d');
+                charts.timelineChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: ['Sep 1', 'Sep 5', 'Sep 10', 'Sep 15'],
+                        datasets: [
+                            { label: 'Citizen', data: [5, 10, 15, 20], borderColor: '#007bff', fill: false },
+                            { label: 'Social', data: [10, 20, 30, 40], borderColor: '#28a745', fill: false }
+                        ]
+                    },
+                    options: { responsive: true, scales: { y: { beginAtZero: true } } }
+                });
+            }
+        }
+
+        // Filter Functions
+        function applyFilters() {
+            const date = document.getElementById('dateFilter').value;
+            const hazard = document.getElementById('hazardFilter').value;
+            const location = document.getElementById('locationFilter').value;
+            const platform = document.getElementById('platformFilter').value;
+            console.log(`Applying filters: Date=${date}, Hazard=${hazard}, Location=${location}, Platform=${platform}`);
+            // Implement filter logic here (e.g., update charts/maps)
+        }
+
+        function clearFilters() {
+            document.getElementById('dateFilter').value = 'all';
+            document.getElementById('hazardFilter').value = 'all';
+            document.getElementById('locationFilter').value = '';
+            document.getElementById('platformFilter').value = 'all';
+            console.log('Filters cleared');
+            // Reset charts/maps
+        }
+
+        // Export Function
+        function generateExport() {
+            const format = document.getElementById('exportFormat').value;
+            const email = document.getElementById('shareEmail').value;
+            console.log(`Generating ${format} export, sharing with ${email}`);
+            // Implement export logic (e.g., generate file, send email)
+            alert(`Export in ${format} generated${email ? ` and sent to ${email}` : ''}`);
+        }
+
+        // Profile Management
+        function saveProfile() {
+            currentUser.name = document.getElementById('profName').value;
+            currentUser.email = document.getElementById('profEmail').value;
+            currentUser.phone = document.getElementById('profPhone').value;
+            alert(translations[currentLang].save || 'Profile saved!');
+        }
+
+        function logout() {
+            currentUser = { name: 'Analyst User', email: 'analyst@incos.com', phone: '9876543210', role: 'analyst' };
+            window.location.reload(); // Simple logout simulation
+        }
+    </script>
+</body>
+</html>

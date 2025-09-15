@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AquaNova - Citizen Dashboard</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"/>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Roboto', sans-serif; background-color: #f8f9fa; overflow-x: hidden; }
+        .logo { font-size: 2.5rem; font-weight: 700; color: #007bff; position: fixed; top: 1rem; left: 1rem; z-index: 1000; }
+        .lang-toggle { position: fixed; top: 1rem; right: 320px; z-index: 1001; width: 120px; }
+        .map-widget { height: 200px; width: 300px; position: fixed; top: 1rem; right: 1rem; z-index: 1000; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.2); }
+        .report-form, .modal-content { background: white; padding: 2rem; border-radius: 15px; box-shadow: 0 0 20px rgba(0,0,0,0.15); }
+        .alert-card { background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
+        .stats-card { background: linear-gradient(135deg, #007bff, #0056b3); color: white; border-radius: 10px; padding: 1.5rem; margin-bottom: 1rem; }
+        .hidden { display: none; }
+        .navbar { margin-top: 4rem; background: rgba(255,255,255,0.95); z-index: 999; }
+        .extra-section { margin-top: 2rem; padding: 1.5rem; background: #ffffff; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .help-accordion .accordion-button { background: #007bff; color: white; }
+        .keyword-cloud { text-align: center; margin: 1rem; }
+        .keyword-cloud .badge { margin: 0.3rem; font-size: 1rem; }
+        .notification-prefs li { display: flex; justify-content: space-between; padding: 0.5rem; border-bottom: 1px solid #eee; }
+        .map-container { height: 400px; border-radius: 10px; border: 1px solid #ddd; }
+        .report-list img, .report-list video { max-width: 60px; margin-right: 1rem; }
+        .chart-title { font-size: 0.9rem; text-align: center; margin-bottom: 0.5rem; color: #007bff; }
+        @media (max-width: 768px) {
+            .map-widget { width: 150px; height: 100px; }
+            .lang-toggle { right: 160px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Fixed Elements -->
+    <div class="logo"><i class="fas fa-wave-square me-2"></i>AquaNova</div>
+    <select class="form-select lang-toggle" id="langToggle" onchange="toggleLanguage()">
+        <option value="en">English</option>
+        <option value="hi">हिंदी</option>
+    </select>
+    <div id="miniMap" class="map-widget"></div>
+
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-light sticky-top">
+        <div class="container">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link active" href="#" onclick="showSubPage('dashboard')" data-i18n="dashboard">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showSubPage('reports')" data-i18n="reports">Reports</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showSubPage('alerts')" data-i18n="alerts">Alerts</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showSubPage('map')" data-i18n="map">Map</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showSubPage('help')" data-i18n="help">Help</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showSubPage('profile')" data-i18n="profile">Profile</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Citizen Dashboard -->
+    <div id="citizenDash" class="dashboard">
+        <section id="citizenDashboard" class="container">
+            <h2 data-i18n="citizenDashboard">Citizen Dashboard</h2>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="extra-section">
+                        <h5 data-i18n="reportHazard">Report Hazard</h5>
+                        <button class="btn btn-primary w-100 mb-3" data-bs-toggle="modal" data-bs-target="#reportModal" data-i18n="reportBtn">Report Now</button>
+                    </div>
+                    <div class="extra-section">
+                        <h5 data-i18n="myReports">My Reports</h5>
+                        <ul class="list-group report-list" id="citizenReportsList"></ul>
+                    </div>
+                    <div class="extra-section">
+                        <h5 data-i18n="notificationPrefs">Notification Preferences</h5>
+                        <ul class="notification-prefs">
+                            <li><span data-i18n="sms">SMS</span><input type="checkbox" id="smsPref" checked></li>
+                            <li><span data-i18n="appPush">App Push</span><input type="checkbox" id="pushPref" checked></li>
+                            <li><span data-i18n="email">Email</span><input type="checkbox" id="emailPref"></li>
+                        </ul>
+                        <button class="btn btn-outline-primary mt-2" onclick="saveNotifPrefs()" data-i18n="savePrefs">Save Preferences</button>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="extra-section">
+                        <h5 data-i18n="liveAlerts">Live Alerts</h5>
+                        <div id="citizenAlerts"></div>
+                    </div>
+                    <div class="extra-section">
+                        <h5 data-i18n="insights">Insights & Hotspots</h5>
+                        <div class="chart-title">Social Media Sentiment Analysis (Positive/Negative/Neutral trends from public discussions)</div>
+                        <canvas id="citizenSentiment" height="150"></canvas>
+                        <div id="citizenHotspotMap" class="map-container mt-3"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section id="citizenHelp" class="container hidden">
+            <h2 data-i18n="help">Life-Saving Help Guide</h2>
+            <div class="mb-3">
+                <label data-i18n="selectHazard">Select Hazard</label>
+                <select class="form-select" id="hazardHelp" onchange="showHelpAdvice()">
+                    <option value="" data-i18n="choose">Choose...</option>
+                    <option value="tsunami" data-i18n="tsunami">Tsunami</option>
+                    <option value="highwaves" data-i18n="highWaves">High Waves</option>
+                    <option value="flooding" data-i18n="flooding">Flooding</option>
+                    <option value="coastalCurrents" data-i18n="coastalCurrents">Coastal Currents</option>
+                </select>
+            </div>
+            <div id="helpAdvice" class="accordion help-accordion"></div>
+        </section>
+        <section id="citizenProfile" class="container hidden">
+            <h2 data-i18n="profile">Profile</h2>
+            <div class="report-form">
+                <form id="profileForm">
+                    <div class="mb-3">
+                        <label data-i18n="name">Name</label>
+                        <input type="text" class="form-control" id="profName" value="Pitambar Panda" required>
+                    </div>
+                    <div class="mb-3">
+                        <label data-i18n="email">Email</label>
+                        <input type="email" class="form-control" id="profEmail" value="ppdpitambar@gmail.com" required>
+                    </div>
+                    <div class="mb-3">
+                        <label data-i18n="phone">Phone</label>
+                        <input type="tel" class="form-control" id="profPhone" value="9876543210" required>
+                    </div>
+                    <div class="mb-3">
+                        <label data-i18n="address">Address</label>
+                        <input type="text" class="form-control" id="profAddress" value="Gopalpur, Odisha, India">
+                    </div>
+                    <button type="button" class="btn btn-primary" onclick="saveProfile()" data-i18n="save">Save</button>
+                </form>
+            </div>
+        </section>
+        <section id="citizenMap" class="container hidden">
+            <h2 data-i18n="map">Interactive Map</h2>
+            <div id="citizenMainMap" class="map-container"></div>
+            <div class="mt-3">
+                <select class="form-select d-inline w-auto me-2" id="citizenHazardFilter">
+                    <option value="" data-i18n="allHazards">All Hazards</option>
+                    <option value="Tsunami" data-i18n="tsunami">Tsunami</option>
+                    <option value="High Waves" data-i18n="highWaves">High Waves</option>
+                </select>
+                <button class="btn btn-primary" onclick="filterCitizenMap()" data-i18n="apply">Apply</button>
+            </div>
+        </section>
+        <section id="citizenReports" class="container hidden">
+            <h2 data-i18n="myReports">My Reports</h2>
+            <div id="citizenReportsDetailed"></div>
+        </section>
+        <section id="citizenAlerts" class="container">
+            <h2 data-i18n="alerts">Alerts</h2>
+            <div id="citizenAlertsFull" class="extra-section"></div>
+        </section>
+    </div>
+
+    <!-- Report Modal -->
+    <div class="modal fade" id="reportModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" data-i18n="reportHazard">Report Hazard</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="reportForm">
+                        <div class="mb-3">
+                            <label data-i18n="hazardType">Hazard Type</label>
+                            <select class="form-select" id="hazardType" required>
+                                <option value="" data-i18n="select">Select</option>
+                                <option value="Tsunami" data-i18n="tsunami">Tsunami</option>
+                                <option value="High Waves" data-i18n="highWaves">High Waves</option>
+                                <option value="Flooding" data-i18n="flooding">Flooding</option>
+                                <option value="Coastal Damage" data-i18n="coastalDamage">Coastal Damage</option>
+                                <option value="Storm Surges" data-i18n="stormSurges">Storm Surges</option>
+                                <option value="Swell Surges" data-i18n="swellSurges">Swell Surges</option>
+                                <option value="Coastal Currents" data-i18n="coastalCurrents">Coastal Currents</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label data-i18n="severity">Severity Level</label>
+                            <select class="form-select" id="severity" required>
+                                <option value="Low" data-i18n="low">Low</option>
+                                <option value="Medium" data-i18n="medium">Medium</option>
+                                <option value="High" data-i18n="high">High</option>
+                                <option value="Critical" data-i18n="critical">Critical</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label data-i18n="witnesses">Number of Witnesses</label>
+                            <input type="number" class="form-control" id="witnesses" min="1" value="1">
+                        </div>
+                        <div class="mb-3">
+                            <label data-i18n="description">Description</label>
+                            <textarea class="form-control" id="description" rows="4" required></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label data-i18n="media">Photos/Videos</label>
+                            <input type="file" class="form-control" id="mediaUpload" accept="image/*,video/*" multiple>
+                            <div id="mediaPreview" class="mt-2"></div>
+                        </div>
+                        <div class="mb-3">
+                            <label data-i18n="geotag">Location (Auto-geotag or Click Map)</label>
+                            <div id="mapPreview" class="map-container" style="height: 200px;"></div>
+                            <input type="text" class="form-control mt-2" id="location" placeholder="Lat, Lng (e.g., 19.2160, 85.7311)" required>
+                        </div>
+                    </form>
+                    <small class="text-muted" data-i18n="offlineNote">Reports are queued for offline sync.</small>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="cancel">Cancel</button>
+                    <button type="button" class="btn btn-primary" onclick="submitReport()" data-i18n="submit">Submit Report</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+    <script>
+        // i18n Dictionary
+        const translations = {
+            en: {
+                dashboard: 'Dashboard',
+                reports: 'Reports',
+                alerts: 'Alerts',
+                map: 'Map',
+                help: 'Help',
+                profile: 'Profile',
+                citizenDashboard: 'Citizen Dashboard',
+                reportHazard: 'Report Hazard',
+                reportBtn: 'Report Now',
+                myReports: 'My Reports',
+                notificationPrefs: 'Notification Preferences',
+                sms: 'SMS',
+                appPush: 'App Push',
+                email: 'Email',
+                savePrefs: 'Save Preferences',
+                liveAlerts: 'Live Alerts',
+                insights: 'Insights & Hotspots',
+                selectHazard: 'Select Hazard',
+                choose: 'Choose...',
+                tsunami: 'Tsunami',
+                highWaves: 'High Waves',
+                flooding: 'Flooding',
+                coastalCurrents: 'Coastal Currents',
+                coastalDamage: 'Coastal Damage',
+                stormSurges: 'Storm Surges',
+                swellSurges: 'Swell Surges',
+                severity: 'Severity Level',
+                low: 'Low',
+                medium: 'Medium',
+                high: 'High',
+                critical: 'Critical',
+                witnesses: 'Number of Witnesses',
+                description: 'Description',
+                media: 'Photos/Videos',
+                geotag: 'Location (Auto-geotag or Click Map)',
+                offlineNote: 'Reports are queued for offline sync.',
+                cancel: 'Cancel',
+                submit: 'Submit Report',
+                name: 'Name',
+                email: 'Email',
+                phone: 'Phone',
+                address: 'Address',
+                save: 'Save',
+                allHazards: 'All Hazards',
+                apply: 'Apply'
+            },
+            hi: {
+                dashboard: 'डैशबोर्ड',
+                reports: 'रिपोर्ट्स',
+                alerts: 'अलर्ट',
+                map: 'नक्शा',
+                help: 'मदद',
+                profile: 'प्रोफाइल',
+                citizenDashboard: 'नागरिक डैशबोर्ड',
+                reportHazard: 'खतरा रिपोर्ट करें',
+                reportBtn: 'अब रिपोर्ट करें',
+                myReports: 'मेरी रिपोर्ट्स',
+                notificationPrefs: 'सूचना प्राथमिकताएँ',
+                sms: 'एसएमएस',
+                appPush: 'ऐप पुश',
+                email: 'ईमेल',
+                savePrefs: 'प्राथमिकताएँ सहेजें',
+                liveAlerts: 'लाइव अलर्ट',
+                insights: 'जानकारी और हॉटस्पॉट्स',
+                selectHazard: 'खतरा चुनें',
+                choose: 'चुनें...',
+                tsunami: 'सुनामी',
+                highWaves: 'उच्च तरंगें',
+                flooding: 'बाढ़',
+                coastalCurrents: 'तटीय धाराएँ',
+                coastalDamage: 'तटीय क्षति',
+                stormSurges: 'तूफानी उछाल',
+                swellSurges: 'स्वेल उछाल',
+                severity: 'गंभीरता स्तर',
+                low: 'निम्न',
+                medium: 'मध्यम',
+                high: 'उच्च',
+                critical: 'गंभीर',
+                witnesses: 'गवाहों की संख्या',
+                description: 'विवरण',
+                media: 'फोटो/वीडियो',
+                geotag: 'जियोटैग (स्वचालित या नक्शे पर क्लिक करें)',
+                offlineNote: 'रिपोर्ट्स ऑफलाइन सिंक के लिए कतार में हैं।',
+                cancel: 'रद्द करें',
+                submit: 'रिपोर्ट सबमिट करें',
+                name: 'नाम',
+                email: 'ईमेल',
+                phone: 'फोन',
+                address: 'पता',
+                save: 'सहेजें',
+                allHazards: 'सभी खतरे',
+                apply: 'लागू करें'
+            }
+        };
+        let currentLang = 'en';
+        const currentUser = {
+            name: 'Pitambar Panda',
+            email: 'ppdpitambar@gmail.com',
+            phone: '9876543210',
+            address: 'Gopalpur, Odisha, India'
+        };
+        let reports = JSON.parse(localStorage.getItem('reports')) || [
+            { id: 1, user: 'ppdpitambar@gmail.com', type: 'Tsunami', desc: 'Large waves near Gopalpur', status: 'Pending', severity: 'High', witnesses: 5, lat: 19.2160, lng: 85.7311, verified: false, date: '2025-09-15', media: [] },
+            { id: 2, user: 'ppdpitambar@gmail.com', type: 'High Waves', desc: 'Strong currents observed', status: 'Verified', severity: 'Medium', witnesses: 3, lat: 19.2200, lng: 85.7350, verified: true, date: '2025-09-15', media: [] }
+        ];
+        let alerts = JSON.parse(localStorage.getItem('alerts')) || [
+            { id: 1, message: 'Tsunami warning for coastal Odisha', region: 'Odisha', lang: 'en', date: '2025-09-15', status: 'Sent' },
+            { id: 2, message: 'High waves alert for Gopalpur area', region: 'Gopalpur', lang: 'en', date: '2025-09-15', status: 'Sent' }
+        ];
+        let offlineQueue = JSON.parse(localStorage.getItem('offlineQueue')) || [];
+        let maps = {};
+        let charts = {};
+
+        // Page Navigation
+        function showSubPage(sub) {
+            document.querySelectorAll('#citizenDash section').forEach(s => s.classList.add('hidden'));
+            document.getElementById('citizen' + sub.charAt(0).toUpperCase() + sub.slice(1)).classList.remove('hidden');
+            loadContent(sub);
+        }
+
+        // Language Toggle
+        function toggleLanguage() {
+            currentLang = document.getElementById('langToggle').value;
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (translations[currentLang][key]) {
+                    if (el.tagName === 'INPUT' && el.hasAttribute('placeholder')) {
+                        el.placeholder = translations[currentLang][key];
+                    } else {
+                        el.textContent = translations[currentLang][key];
+                    }
+                }
+            });
+            loadContent();
+        }
+
+        // Content Loading
+        function loadContent(sub = 'dashboard') {
+            try {
+                loadCitizenContent();
+                if (sub === 'help') loadHelp();
+                if (sub === 'profile') loadProfile();
+                if (sub === 'map') updateCitizenMainMap();
+                if (sub === 'alerts') {
+                    const alertsFull = document.getElementById('citizenAlertsFull');
+                    const alertHtml = alerts.map(a => `
+                        <div class="alert-card">
+                            <strong>${a.message}</strong>
+                            <small class="float-end">${a.date} (${a.region})</small>
+                            <p class="mb-0 mt-1">Status: ${a.status}</p>
+                        </div>
+                    `).join('');
+                    alertsFull.innerHTML = alertHtml;
+                }
+            } catch (err) {
+                console.error('Content loading error:', err);
+            }
+        }
+
+        function loadCitizenContent() {
+            // Reports
+            const list = document.getElementById('citizenReportsList');
+            list.innerHTML = reports
+                .filter(r => r.user === currentUser.email)
+                .map(r => `
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            ${r.media[0] ? `<img src="${r.media[0]}" class="me-2" style="max-height:40px;">` : ''}
+                            ${r.type} - ${r.severity} (${r.witnesses} witnesses)
+                        </div>
+                        <span class="badge bg-${r.status === 'Verified' ? 'success' : r.status === 'Rejected' ? 'danger' : 'warning'}">${r.status}</span>
+                    </li>
+                `).join('');
+
+            // Detailed Reports
+            const detailed = document.getElementById('citizenReportsDetailed');
+            detailed.innerHTML = reports
+                .filter(r => r.user === currentUser.email)
+                .map(r => `
+                    <div class="card mb-3">
+                        <div class="card-body">
+                            <h5>${r.type}</h5>
+                            <p>${r.desc}</p>
+                            <p><strong>Severity:</strong> ${r.severity} | <strong>Witnesses:</strong> ${r.witnesses}</p>
+                            <p><strong>Location:</strong> ${r.lat}, ${r.lng}</p>
+                            ${r.media.length ? `<div>${r.media.map(m => m.includes('video') ? `<video src="${m}" controls class="img-fluid mb-2" style="max-height:100px;"></video>` : `<img src="${m}" class="img-fluid mb-2" style="max-height:100px;">`).join('')}</div>` : ''}
+                        </div>
+                    </div>
+                `).join('');
+
+            // Alerts
+            const alertsDiv = document.getElementById('citizenAlerts');
+            const alertHtml = alerts.map(a => `
+                <div class="alert-card">
+                    <strong>${a.message}</strong>
+                    <small class="float-end">${a.date} (${a.region})</small>
+                    <p class="mb-0 mt-1">Status: ${a.status}</p>
+                </div>
+            `).join('');
+            alertsDiv.innerHTML = alertHtml;
+
+            // Insights
+            if (!charts.citizenSentiment && document.getElementById('citizenSentiment')) {
+                const ctx = document.getElementById('citizenSentiment').getContext('2d');
+                charts.citizenSentiment = new Chart(ctx, {
+                    type: 'pie',
+                    data: {
+                        labels: ['Positive', 'Negative', 'Neutral'],
+                        datasets: [{ data: [50, 20, 30], backgroundColor: ['#28a745', '#dc3545', '#ffc107'] }]
+                    },
+                    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+                });
+            }
+
+            // Hotspot Map
+            if (!maps.citizenHotspot && document.getElementById('citizenHotspotMap')) {
+                maps.citizenHotspot = L.map('citizenHotspotMap').setView([19.2160, 85.7311], 10);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(maps.citizenHotspot);
+                updateCitizenHotspotMap();
+            }
+        }
+
+        // Help Section (Expanded with detailed, multiple situations)
+        function loadHelp() {
+            const advice = {
+                tsunami: [
+                    { 
+                        condition: 'Initial Earthquake Warning or Unusual Sea Level Changes', 
+                        action: 'If you feel a strong earthquake near the coast, immediately move to higher ground. Tsunami waves can arrive within minutes. Avoid waiting for official warnings. Evacuate at least 30 meters above sea level or 1 km inland. Do not return until authorities declare it safe. Prepare an emergency kit with water, food, medications, and documents.' 
+                    },
+                    { 
+                        condition: 'First Wave Arrival (Often Smaller)', 
+                        action: 'The first wave may not be the largest—do not go to the shore to watch. Subsequent waves can be much bigger and arrive hours later. Stay on high ground. If in a building, move to the upper floors. Listen to local radio or app alerts for updates.' 
+                    },
+                    { 
+                        condition: 'Strong Currents or Flooding After Waves', 
+                        action: 'Avoid flooded areas due to contaminated water. Do not drive through flooded roads. If trapped in a vehicle, abandon it and climb to higher ground. Seek medical attention if exposed to seawater, as it may contain bacteria.' 
+                    }
+                ],
+                highwaves: [
+                    { 
+                        condition: 'High Waves Approaching Shore', 
+                        action: 'Immediately leave the beach and move away from the water\'s edge. Waves can reach 10-20 feet high. Do not attempt to surf or swim. If boating, head to deeper waters or return to harbor. Secure loose objects on shore.' 
+                    },
+                    { 
+                        condition: 'Waves Causing Coastal Erosion or Damage', 
+                        action: 'Stay back from cliffs or unstable shorelines. Report damage to local authorities via the app. If your home is threatened, evacuate to a safe shelter. Monitor weather forecasts for wave height warnings.' 
+                    },
+                    { 
+                        condition: 'Nighttime High Wave Events', 
+                        action: 'Use flashlights or phone lights to navigate evacuation. Follow pre-marked evacuation routes. Do not use elevators in multi-story buildings due to power outage risks. Have a family reunion plan in place.' 
+                    }
+                ],
+                flooding: [
+                    { 
+                        condition: 'Flash Flooding from Heavy Rain and Storm Surge', 
+                        action: 'Turn around, don\'t drown—avoid walking or driving through floodwaters (6 inches can sweep you away). Move to higher ground immediately. Shut off utilities if time permits to prevent electrical hazards. Protect important documents in waterproof containers.' 
+                    },
+                    { 
+                        condition: 'Prolonged Flooding Over Days', 
+                        action: 'Boil water for drinking if supply is contaminated. Use generators outside only to avoid carbon monoxide poisoning. Elevate furniture and appliances. Document damage for insurance claims with photos.' 
+                    },
+                    { 
+                        condition: 'Flooding in Urban/Coastal Areas', 
+                        action: 'Avoid basements and low-lying areas. Use sandbags to protect entry points. If evacuation is ordered, follow designated routes. Stay informed via official channels about when it\'s safe to return.' 
+                    }
+                ],
+                coastalCurrents: [
+                    { 
+                        condition: 'Rip Currents Pulling Swimmers Out to Sea', 
+                        action: 'Do not fight the current—swim parallel to shore to escape, then back to land. If you can\'t swim out, float or tread water to conserve energy and signal for help by waving arms. Never swim alone; use lifeguarded beaches.' 
+                    },
+                    { 
+                        condition: 'Strong Longshore Currents Shifting Sand', 
+                        action: 'Avoid digging deep holes in sand that can collapse. Stay alert for sudden water level changes. If caught in current while wading, do not panic—signal others and float until help arrives.' 
+                    },
+                    { 
+                        condition: 'Currents During Storm Events', 
+                        action: 'Do not enter water during storms. Secure boats and watercraft. Monitor tide charts and current warnings. If fishing or boating, wear life jackets and carry communication devices.' 
+                    }
+                ]
+            };
+            const selected = document.getElementById('hazardHelp').value;
+            const content = advice[selected] || [];
+            document.getElementById('helpAdvice').innerHTML = content.map((c, i) => `
+                <div class="accordion-item">
+                    <h2 class="accordion-header">
+                        <button class="accordion-button ${i === 0 ? '' : 'collapsed'}" data-bs-toggle="collapse" data-bs-target="#help${i}">
+                            ${c.condition}
+                        </button>
+                    </h2>
+                    <div id="help${i}" class="accordion-collapse collapse ${i === 0 ? 'show' : ''}">
+                        <div class="accordion-body">${c.action}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function showHelpAdvice() {
+            if (document.getElementById('hazardHelp').value) loadHelp();
+        }
+
+        // Profile
+        function loadProfile() {
+            document.getElementById('profName').value = currentUser.name;
+            document.getElementById('profEmail').value = currentUser.email;
+            document.getElementById('profPhone').value = currentUser.phone;
+            document.getElementById('profAddress').value = currentUser.address;
+        }
+
+        function saveProfile() {
+            currentUser.name = document.getElementById('profName').value;
+            currentUser.email = document.getElementById('profEmail').value;
+            currentUser.phone = document.getElementById('profPhone').value;
+            currentUser.address = document.getElementById('profAddress').value;
+            localStorage.setItem('currentUser', JSON.stringify(currentUser));
+            alert(translations[currentLang].saved || 'Profile saved!');
+        }
+
+        // Notification Preferences
+        function saveNotifPrefs() {
+            const prefs = {
+                sms: document.getElementById('smsPref').checked,
+                push: document.getElementById('pushPref').checked,
+                email: document.getElementById('emailPref').checked
+            };
+            localStorage.setItem('notifPrefs', JSON.stringify(prefs));
+            alert(translations[currentLang].prefsSaved || 'Preferences saved!');
+        }
+
+        // Report Submission
+        function submitReport() {
+            try {
+                const location = document.getElementById('location').value.split(',').map(Number);
+                const report = {
+                    id: Date.now(),
+                    user: currentUser.email,
+                    type: document.getElementById('hazardType').value,
+                    severity: document.getElementById('severity').value,
+                    witnesses: document.getElementById('witnesses').value || 1,
+                    desc: document.getElementById('description').value,
+                    lat: location[0],
+                    lng: location[1],
+                    status: 'Pending',
+                    verified: false,
+                    date: '2025-09-15',
+                    media: Array.from(document.getElementById('mediaUpload').files).map(f => URL.createObjectURL(f))
+                };
+                if (!navigator.onLine) {
+                    offlineQueue.push(report);
+                    localStorage.setItem('offlineQueue', JSON.stringify(offlineQueue));
+                    alert(translations[currentLang].queued || 'Report queued for offline sync!');
+                } else {
+                    reports.push(report);
+                    localStorage.setItem('reports', JSON.stringify(reports));
+                    alert(translations[currentLang].submitted || 'Report submitted!');
+                }
+                bootstrap.Modal.getInstance(document.getElementById('reportModal')).hide();
+                document.getElementById('reportForm').reset();
+                document.getElementById('mediaPreview').innerHTML = '';
+                loadContent();
+                updateAllMaps();
+            } catch (err) {
+                console.error('Report submission error:', err);
+                alert('Error submitting report. Please try again.');
+            }
+        }
+
+        // Media Preview
+        document.getElementById('mediaUpload').addEventListener('change', e => {
+            const preview = document.getElementById('mediaPreview');
+            preview.innerHTML = '';
+            Array.from(e.target.files).forEach(file => {
+                const div = document.createElement('div');
+                div.className = 'd-inline-block';
+                if (file.type.startsWith('image/')) {
+                    div.innerHTML = `<img src="${URL.createObjectURL(file)}" class="img-thumbnail me-2" style="max-height:100px;">`;
+                } else if (file.type.startsWith('video/')) {
+                    div.innerHTML = `<video src="${URL.createObjectURL(file)}" controls class="img-thumbnail me-2" style="max-height:100px;"></video>`;
+                }
+                preview.appendChild(div);
+            });
+        });
+
+        // Maps
+        function initMiniMap() {
+            if (!maps.mini && document.getElementById('miniMap')) {
+                maps.mini = L.map('miniMap').setView([19.2160, 85.7311], 10);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(maps.mini);
+                updateMiniMap();
+            }
+        }
+
+        function initMaps() {
+            // Main Map
+            if (!maps.citizenMain && document.getElementById('citizenMainMap')) {
+                maps.citizenMain = L.map('citizenMainMap').setView([19.2160, 85.7311], 10);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(maps.citizenMain);
+                updateCitizenMainMap();
+            }
+            // Hotspot Map
+            if (!maps.citizenHotspot && document.getElementById('citizenHotspotMap')) {
+                maps.citizenHotspot = L.map('citizenHotspotMap').setView([19.2160, 85.7311], 10);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(maps.citizenHotspot);
+                updateCitizenHotspotMap();
+            }
+            // Report Preview
+            if (!maps.preview && document.getElementById('mapPreview')) {
+                maps.preview = L.map('mapPreview').setView([19.2160, 85.7311], 10);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(maps.preview);
+                maps.preview.on('click', e => {
+                    document.getElementById('location').value = `${e.latlng.lat.toFixed(4)},${e.latlng.lng.toFixed(4)}`;
+                    maps.preview.eachLayer(l => { if (l instanceof L.Marker) maps.preview.removeLayer(l); });
+                    L.marker([e.latlng.lat, e.latlng.lng]).addTo(maps.preview).bindPopup('Selected Location');
+                });
+            }
+        }
+
+        function updateMiniMap() {
+            if (maps.mini) {
+                maps.mini.eachLayer(l => { if (l instanceof L.Marker) maps.mini.removeLayer(l); });
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(
+                        pos => {
+                            maps.mini.setView([pos.coords.latitude, pos.coords.longitude], 10);
+                            L.marker([pos.coords.latitude, pos.coords.longitude]).addTo(maps.mini).bindPopup('Your Real-Time Location');
+                        },
+                        err => {
+                            console.warn('Geolocation failed:', err);
+                            L.marker([19.2160, 85.7311]).addTo(maps.mini).bindPopup('Default: Gopalpur, Odisha');
+                        }
+                    );
+                } else {
+                    L.marker([19.2160, 85.7311]).addTo(maps.mini).bindPopup('Default: Gopalpur, Odisha');
+                }
+            }
+        }
+
+        function updateCitizenMainMap() {
+            if (maps.citizenMain) {
+                maps.citizenMain.eachLayer(l => { if (l instanceof L.Marker) maps.citizenMain.removeLayer(l); });
+                const hazard = document.getElementById('citizenHazardFilter') ? document.getElementById('citizenHazardFilter').value : '';
+                reports
+                    .filter(r => !hazard || r.type === hazard)
+                    .forEach(r => {
+                        const color = r.status === 'Verified' ? 'green' : r.status === 'Rejected' ? 'red' : 'orange';
+                        L.marker([r.lat, r.lng]).addTo(maps.citizenMain)
+                            .bindPopup(`${r.type} - ${r.status}<br>${r.desc}`)
+                            .setIcon(L.divIcon({ className: 'pin', html: '', style: `background-color: ${color}; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff;` }));
+                    });
+            }
+        }
+
+        function updateCitizenHotspotMap() {
+            if (maps.citizenHotspot) {
+                maps.citizenHotspot.eachLayer(l => { if (l instanceof L.HeatLayer) maps.citizenHotspot.removeLayer(l); });
+                L.heatLayer(reports.map(r => [r.lat, r.lng, r.severity === 'Critical' ? 3 : r.severity === 'High' ? 2 : 1]), { radius: 25 }).addTo(maps.citizenHotspot);
+            }
+        }
+
+        function filterCitizenMap() {
+            updateCitizenMainMap();
+        }
+
+        function updateAllMaps() {
+            updateMiniMap();
+            updateCitizenMainMap();
+            updateCitizenHotspotMap();
+        }
+
+        // Auto-geotag
+        function setGeoLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    pos => {
+                        document.getElementById('location').value = `${pos.coords.latitude.toFixed(4)},${pos.coords.longitude.toFixed(4)}`;
+                        if (maps.preview) {
+                            maps.preview.setView([pos.coords.latitude, pos.coords.longitude], 10);
+                            maps.preview.eachLayer(l => { if (l instanceof L.Marker) maps.preview.removeLayer(l); });
+                            L.marker([pos.coords.latitude, pos.coords.longitude]).addTo(maps.preview).bindPopup('Current Location');
+                        }
+                    },
+                    err => {
+                        console.warn('Geolocation failed:', err);
+                        document.getElementById('location').value = '19.2160,85.7311';
+                    }
+                );
+            } else {
+                document.getElementById('location').value = '19.2160,85.7311';
+            }
+        }
+
+        // Offline Sync
+        window.addEventListener('online', () => {
+            if (offlineQueue.length > 0) {
+                reports.push(...offlineQueue);
+                localStorage.setItem('reports', JSON.stringify(reports));
+                offlineQueue = [];
+                localStorage.setItem('offlineQueue', JSON.stringify(offlineQueue));
+                loadContent();
+                updateAllMaps();
+                alert(translations[currentLang].synced || 'Offline reports synced!');
+            }
+        });
+
+        // Init
+        document.addEventListener('DOMContentLoaded', () => {
+            localStorage.setItem('reports', JSON.stringify(reports));
+            localStorage.setItem('alerts', JSON.stringify(alerts));
+            initMiniMap();
+            initMaps();
+            loadContent();
+            setGeoLocation();
+            toggleLanguage();
+        });
+    </script>
+</body>
+</html>
